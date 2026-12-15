@@ -1,0 +1,20 @@
+# Passport OS 构建忽略项
+# 生成物与本地配置不入库；依赖由 Component Manager 按 dependencies.lock 还原。
+build/
+build-dbg/
+sdkconfig
+sdkconfig.old
+managed_components/
+.vscode/
+.idea/
+
+# 设备备份与厂商工具（含设备身份，禁止入库）
+Folotoy/
+*.pem
+*.bin
+*.elf
+*.map
+
+build-p32/
+build-p32-dbg/
+build-probe/

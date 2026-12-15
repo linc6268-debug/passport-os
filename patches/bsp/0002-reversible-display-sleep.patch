@@ -1,0 +1,48 @@
+diff --git a/components/bsp/include/bsp_display.h b/components/bsp/include/bsp_display.h
+index 229eb90..9b8bfac 100644
+--- a/components/bsp/include/bsp_display.h
++++ b/components/bsp/include/bsp_display.h
+@@ -24,6 +24,12 @@ esp_lcd_panel_io_handle_t bsp_display_io(void);
+ // 背光亮度 0..100(%)。LEDC PWM,0=全灭。
+ void bsp_display_backlight(uint8_t percent);
+ 
++// 可逆的面板休眠（SLPIN/SLPOUT）。驱动内部已含 100ms 等待，调用者无需再延时。
++// 与 prepare_deep_sleep 的区别：不关背光 PWM、不把 SPI/背光引脚置安全电平，
++// 因此可以随时反向恢复，用于"熄屏待机"而不是终止式 deep sleep。
++// 幂等：重复同向调用无副作用。调用方应保证此刻没有正在进行的 flush。
++esp_err_t bsp_display_sleep(bool sleep);
++
+ // deep sleep 专用：关闭显示、让 ST7789 进入 Sleep In，停止背光 PWM，
+ // 将 CS/SCLK/MOSI/DC/背光设为安全电平并在 deep sleep 中保持。调用时必须
+ // 已阻止 LVGL 刷屏，调用后必须立即进入 deep sleep 或重启。
+diff --git a/components/bsp/src/bsp_display.c b/components/bsp/src/bsp_display.c
+index 1109397..1aea8db 100644
+--- a/components/bsp/src/bsp_display.c
++++ b/components/bsp/src/bsp_display.c
+@@ -240,6 +240,26 @@ void bsp_display_backlight(uint8_t percent) {
+     ledc_update_duty(BSP_BL_LEDC_MODE, BSP_BL_LEDC_CHANNEL);
+ }
+ 
++// 可逆面板休眠（SLPIN/SLPOUT）。幂等用一个静态位保证：命令本身含 100ms 等待，
++// 重复同向调用只会白等。与 prepare_deep_sleep 的区别是不关 PWM、不置引脚安全电平，
++// 所以可以随时反向恢复（用于熄屏待机，而非终止式 deep sleep）。
++static bool s_panel_sleeping;
++
++esp_err_t bsp_display_sleep(bool sleep)
++{
++    if (!s_panel) {
++        return ESP_ERR_INVALID_STATE;
++    }
++    if (sleep == s_panel_sleeping) {
++        return ESP_OK;
++    }
++    esp_err_t e = esp_lcd_panel_disp_sleep(s_panel, sleep);
++    if (e == ESP_OK) {
++        s_panel_sleeping = sleep;
++    }
++    return e;
++}
++
+ esp_err_t bsp_display_prepare_deep_sleep(void) {
+     esp_err_t first_error = ESP_OK;
+     if (!s_ready || !s_panel) {

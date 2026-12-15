@@ -1,0 +1,5 @@
+# 保证上游 BSP 逐字节一致：禁止任何 EOL 转换。
+components/bsp/** -text
+
+# 其余文本文件允许按平台换行，但仓库内统一存 LF。
+* text=auto eol=lf
